@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::process::Stdio;
+use std::sync::Arc;
 use std::time::Duration;
 
 use aes::cipher::{BlockDecrypt, BlockEncrypt, KeyInit, KeyIvInit, StreamCipher};
@@ -824,9 +825,8 @@ async fn negotiate_stream(
     Err(last_err)
 }
 
-pub async fn start_hik_stream(
-    username: String,
-    password: String,
+pub async fn start_hik_stream_with_client(
+    client: Arc<HikConnectClient>,
     serial: String,
     channel: u32,
     main_stream: bool,
@@ -837,8 +837,6 @@ pub async fn start_hik_stream(
         .await
         .map_err(|e| format!("bind 127.0.0.1:{port}: {e}"))?;
 
-    let mut client = HikConnectClient::new()?;
-    client.login(&username, &password).await?;
     let target = client.get_stream_target(&serial, channel, main_stream).await?;
 
     let secret = SecretKey::random(&mut rand::thread_rng());
@@ -1008,6 +1006,29 @@ pub async fn start_hik_stream(
     });
 
     Ok(handle)
+}
+
+/// Compatibility wrapper that creates a dedicated Hik-Connect session.
+pub async fn start_hik_stream(
+    username: String,
+    password: String,
+    serial: String,
+    channel: u32,
+    main_stream: bool,
+    verification_code: String,
+    port: u16,
+) -> Result<JoinHandle<()>, String> {
+    let mut client = HikConnectClient::new()?;
+    client.login(&username, &password).await?;
+    start_hik_stream_with_client(
+        Arc::new(client),
+        serial,
+        channel,
+        main_stream,
+        verification_code,
+        port,
+    )
+    .await
 }
 
 #[cfg(test)]

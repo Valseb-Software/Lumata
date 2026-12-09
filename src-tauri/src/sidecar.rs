@@ -2,13 +2,14 @@ use std::collections::HashMap;
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use reqwest::Client;
 use tokio::task::JoinHandle;
 
 use crate::dahua_p2p;
+use crate::hik_p2p::HikConnectClient;
 use crate::hik_stream;
 use crate::models::{Device, Vendor};
 
@@ -19,7 +20,13 @@ pub struct ProcessSupervisor {
     async_tunnels: Mutex<HashMap<String, JoinHandle<()>>>,
     http: Client,
     root_dir: PathBuf,
+    hik_sessions: tokio::sync::Mutex<HashMap<String, Arc<HikConnectClient>>>,
+    hik_login_gate: tokio::sync::Mutex<()>,
+    hik_activation_gate: tokio::sync::Semaphore,
+    go2rtc_gate: tokio::sync::Mutex<()>,
 }
+
+const HIK_MAX_CONCURRENT_ACTIVATIONS: usize = 2;
 
 impl ProcessSupervisor {
     pub fn new(root_dir: PathBuf) -> Self {
@@ -33,10 +40,47 @@ impl ProcessSupervisor {
                 .build()
                 .expect("http client"),
             root_dir,
+            hik_sessions: tokio::sync::Mutex::new(HashMap::new()),
+            hik_login_gate: tokio::sync::Mutex::new(()),
+            hik_activation_gate: tokio::sync::Semaphore::new(HIK_MAX_CONCURRENT_ACTIVATIONS),
+            go2rtc_gate: tokio::sync::Mutex::new(()),
         }
     }
 
+    async fn hik_session(
+        &self,
+        username: &str,
+        password: &str,
+    ) -> Result<Arc<HikConnectClient>, String> {
+        let key = username.to_lowercase();
+        if let Some(client) = self.hik_sessions.lock().await.get(&key).cloned() {
+            return Ok(client);
+        }
+
+        let _gate = self.hik_login_gate.lock().await;
+        if let Some(client) = self.hik_sessions.lock().await.get(&key).cloned() {
+            return Ok(client);
+        }
+
+        let mut client = HikConnectClient::new()?;
+        client.login(username, password).await?;
+        let client = Arc::new(client);
+        self.hik_sessions
+            .lock()
+            .await
+            .insert(key, client.clone());
+        Ok(client)
+    }
+
+    async fn invalidate_hik_session(&self, username: &str) {
+        self.hik_sessions
+            .lock()
+            .await
+            .remove(&username.to_lowercase());
+    }
+
     pub async fn ensure_go2rtc(&self) -> Result<(), String> {
+        let _gate = self.go2rtc_gate.lock().await;
         // Check if already running (e.g. external dev instance)
         if self.http.get(format!("{}/api", self.go2rtc_base)).send().await.is_ok() {
             return Ok(());
@@ -130,16 +174,33 @@ impl ProcessSupervisor {
                     old.abort();
                 }
             }
-            let handle = hik_stream::start_hik_stream(
-                dev.username.clone(),
-                dev.password.clone(),
-                dev.serial_number.clone(),
-                channel,
-                quality == "main",
-                dev.verification_code.clone(),
-                port,
-            )
-            .await?;
+            let _permit = self
+                .hik_activation_gate
+                .acquire()
+                .await
+                .map_err(|e| format!("hik activation queue closed: {e}"))?;
+            let mut attempt = 0;
+            let handle = loop {
+                let client = self.hik_session(&dev.username, &dev.password).await?;
+                match hik_stream::start_hik_stream_with_client(
+                    client,
+                    dev.serial_number.clone(),
+                    channel,
+                    quality == "main",
+                    dev.verification_code.clone(),
+                    port,
+                )
+                .await
+                {
+                    Ok(handle) => break handle,
+                    Err(_error) if attempt == 0 => {
+                        attempt += 1;
+                        self.invalidate_hik_session(&dev.username).await;
+                    }
+                    Err(error) => return Err(error),
+                }
+            };
+            drop(_permit);
             self.async_tunnels.lock().unwrap().insert(tunnel_key, handle);
 
             let target_url = format!("http://127.0.0.1:{port}/live.ts");
