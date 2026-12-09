@@ -1,0 +1,53 @@
+name: Build Windows Installer
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Download go2rtc Windows sidecar
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path src-tauri/binaries | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/AlexxIT/go2rtc/releases/download/v1.10.0/go2rtc_win64.zip" -OutFile "go2rtc_win64.zip"
+          Expand-Archive -Path "go2rtc_win64.zip" -DestinationPath "go2rtc_tmp" -Force
+          Move-Item -Path "go2rtc_tmp/go2rtc.exe" -Destination "src-tauri/binaries/go2rtc-x86_64-pc-windows-msvc.exe" -Force
+          Remove-Item -Recurse -Force "go2rtc_tmp", "go2rtc_win64.zip"
+
+      - name: Install frontend dependencies & build Dahua connector
+        shell: pwsh
+        run: |
+          npm ci --prefix frontend
+          npm ci --prefix connectors/dahua-p2p-ts
+          npm run build --prefix connectors/dahua-p2p-ts
+
+      - name: Build Tauri Windows Installer (.exe / .msi)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: .
+          args: --bundles nsis,msi
+
+      - name: Upload Windows Installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installers
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi

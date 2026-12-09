@@ -1,0 +1,44 @@
+api:
+  listen: "127.0.0.1:1984"
+  origin: "*"
+
+rtsp:
+  listen: "127.0.0.1:8554"
+
+webrtc:
+  listen: ":8555"
+streams:
+  hikvision_demo_hik_1_ch1_sub:
+    - http://127.0.0.1:64940/live.ts
+  dahua_demo_dahua_1_ch1_sub:
+    - http://127.0.0.1:64941/live.ts
+  dahua_b6d13d958aa97004_ch1_sub:
+    - rtsp://camera.example.invalid/stream
+  dahua_b6d13d958aa97004_ch2_sub:
+    - rtsp://camera.example.invalid/stream
+  dahua_b6d13d958aa97004_ch3_sub:
+    - rtsp://camera.example.invalid/stream
+  dahua_demo_dahua_1_ch1_main:
+    - http://127.0.0.1:57568/live.ts
+  dahua_b6d13d958aa97004_ch3_main:
+    - rtsp://camera.example.invalid/stream
+  hikvision_bfd501149b07d41f_ch2_sub:
+    - http://127.0.0.1:62531/live.ts
+  hikvision_68c40aaccd08e946_ch3_sub:
+    - http://127.0.0.1:59277/live.ts
+  hikvision_bfd501149b07d41f_ch1_sub:
+    - http://127.0.0.1:64939/live.ts
+  hikvision_68c40aaccd08e946_ch1_sub:
+    - http://127.0.0.1:65000/live.ts
+  hikvision_68c40aaccd08e946_ch2_sub:
+    - http://127.0.0.1:62521/live.ts
+  hikvision_68c40aaccd08e946_ch1_main:
+    - http://127.0.0.1:60744/live.ts
+  dahua_b6d13d958aa97004_ch4_sub:
+    - rtsp://camera.example.invalid/stream
+  dahua_b6d13d958aa97004_ch1_main:
+    - rtsp://camera.example.invalid/stream
+  hikvision_68c40aaccd08e946_ch2_main:
+    - http://127.0.0.1:62494/live.ts
+  dahua_ba4c6f2176b842c3_ch1_sub:
+    - rtsp://camera.example.invalid/stream

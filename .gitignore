@@ -1,0 +1,24 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+
+# Dependencies & Virtualenvs
+node_modules/
+venv/
+**/venv/
+
+# Build artifacts & binaries
+dist/
+target/
+**/target/
+bin/go2rtc
+bin/go2rtc.exe
+bin/p2p-backend
+bin/p2p-backend.exe
+bin/dh-p2p
+bin/dh-p2p.exe
+src-tauri/binaries/go2rtc-*
+
+# Local runtime data & credentials (never commit passwords/serials)
+backend/data/
+*.log

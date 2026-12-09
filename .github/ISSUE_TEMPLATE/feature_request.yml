@@ -1,0 +1,44 @@
+name: Feature request
+description: Suggest a capability or improvement for Lumata
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: Share the user need and the behavior you would like to see.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Describe the requested capability or improvement.
+    validations:
+      required: true
+  - type: textarea
+    id: user_need
+    attributes:
+      label: Problem or user need
+      description: Explain what is difficult or unavailable today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposed_behavior
+    attributes:
+      label: Proposed behavior
+      description: Describe how Lumata should behave.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance criteria
+      description: List observable outcomes that would satisfy the request.
+    validations:
+      required: true
+  - type: textarea
+    id: additional_context
+    attributes:
+      label: Additional context
+      description: Add related details or references, if available.
+    validations:
+      required: false
